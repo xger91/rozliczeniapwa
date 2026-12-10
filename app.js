@@ -5,7 +5,7 @@
   const SYNC_STORAGE_KEY = 'rozliczenia_pwa_sync_v1';
   const GIST_FILENAME = 'rozliczenia.json';
   const SCHEMA_VERSION = 1;
-  const APP_VERSION = '1.3.0';
+  const APP_VERSION = '1.4.0';
   const INSTALL_DISMISSED_KEY = 'rozliczenia_install_dismissed';
 
   const SPLIT_LABELS = {
@@ -906,79 +906,60 @@
   // =========================================================================
 
   const TAB_ORDER = ['settlement', 'history', 'settings'];
+  let activeTabIdx = 0;
+
+  function movePill(idx, px = null) {
+    if (!els.tabSliderPill) return;
+    els.tabSliderPill.style.transition = px == null ? '' : 'none';
+    els.tabSliderPill.style.transform = px == null ? `translateX(${idx * 100}%)` : `translateX(${px}px)`;
+  }
 
   function switchTab(tabName) {
     const idx = Math.max(0, TAB_ORDER.indexOf(tabName));
+    activeTabIdx = idx;
     document.querySelectorAll('.tab-panel').forEach((p) => {
       p.classList.toggle('active', p.id === `tab-${tabName}`);
     });
-    document.querySelectorAll('.tab-item').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.tab === tabName);
+    document.querySelectorAll('.tab-item').forEach((btn, i) => {
+      btn.classList.toggle('active', i === idx);
     });
-    if (els.tabSliderPill) {
-      els.tabSliderPill.classList.remove('dragging');
-      els.tabSliderPill.style.transform = `translateX(${idx * 100}%)`;
-    }
+    movePill(idx);
   }
 
-  // Obsługa klikania i przesuwania palcem (slider iOS na dole)
+  // Obsługa klikania i płynnego przesuwania palcem (slider iOS na dole)
   if (els.tabDock && els.tabSliderPill) {
-    let dragStartX = 0;
-    let startIdx = 0;
-    let isDragging = false;
-    let currentTranslatePx = 0;
-
-    const getActiveIndex = () => {
-      const activeBtn = els.tabDock.querySelector('.tab-item.active');
-      return activeBtn ? Number(activeBtn.dataset.index || 0) : 0;
-    };
+    const dockButtons = Array.from(els.tabDock.querySelectorAll('.tab-item'));
+    let drag = null;
 
     els.tabDock.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
-      isDragging = true;
-      dragStartX = e.clientX;
-      startIdx = getActiveIndex();
-      const slotW = els.tabSliderPill.getBoundingClientRect().width;
-      currentTranslatePx = startIdx * slotW;
-      els.tabDock.setPointerCapture(e.pointerId);
+      drag = { x: e.clientX, moved: false, id: e.pointerId };
+      try { els.tabDock.setPointerCapture(e.pointerId); } catch (_) {}
     });
 
     els.tabDock.addEventListener('pointermove', (e) => {
-      if (!isDragging) return;
-      const dx = e.clientX - dragStartX;
-      if (Math.abs(dx) > 4) {
-        els.tabSliderPill.classList.add('dragging');
-      }
-      const slotW = els.tabSliderPill.getBoundingClientRect().width;
-      const maxPx = slotW * (TAB_ORDER.length - 1);
-      currentTranslatePx = Math.min(maxPx, Math.max(0, startIdx * slotW + dx));
-      els.tabSliderPill.style.transform = `translateX(${currentTranslatePx}px)`;
+      if (!drag) return;
+      if (Math.abs(e.clientX - drag.x) > 6) drag.moved = true;
+      if (!drag.moved) return;
+      const r = els.tabDock.getBoundingClientRect();
+      const w = (r.width - 10) / dockButtons.length;
+      const x = Math.max(0, Math.min(r.width - 10 - w, e.clientX - r.left - 5 - w / 2));
+      movePill(0, x);
     });
 
-    const finishDrag = (e) => {
-      if (!isDragging) return;
-      isDragging = false;
-      const dx = e.clientX - dragStartX;
-      els.tabSliderPill.classList.remove('dragging');
+    els.tabDock.addEventListener('pointerup', (e) => {
+      if (!drag) return;
+      const r = els.tabDock.getBoundingClientRect();
+      const w = (r.width - 10) / dockButtons.length;
+      const idx = Math.max(0, Math.min(dockButtons.length - 1, Math.floor((e.clientX - r.left - 5) / w)));
+      drag = null;
+      switchTab(TAB_ORDER[idx]);
+    });
 
-      if (Math.abs(dx) < 8) {
-        const targetBtn = document.elementFromPoint(e.clientX, e.clientY)?.closest('.tab-item');
-        if (targetBtn && targetBtn.dataset.tab) {
-          switchTab(targetBtn.dataset.tab);
-          return;
-        }
-      }
-
-      const slotW = els.tabSliderPill.getBoundingClientRect().width || 1;
-      const targetIdx = Math.min(
-        TAB_ORDER.length - 1,
-        Math.max(0, Math.round(currentTranslatePx / slotW))
-      );
-      switchTab(TAB_ORDER[targetIdx]);
-    };
-
-    els.tabDock.addEventListener('pointerup', finishDrag);
-    els.tabDock.addEventListener('pointercancel', finishDrag);
+    els.tabDock.addEventListener('pointercancel', () => {
+      drag = null;
+      movePill(activeTabIdx);
+    });
   }
 
   if (els.themeSegmented) {
