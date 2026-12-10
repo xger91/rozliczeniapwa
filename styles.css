@@ -167,6 +167,28 @@ button, input, select {
   font-weight: 600;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sync-btn {
+  min-width: 36px;
+  padding: 7px 10px;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.sync-btn.syncing {
+  opacity: 0.6;
+}
+
+.sync-btn.synced {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .pill-btn {
   border: 1px solid var(--glass-border);
   background: var(--glass-bg);

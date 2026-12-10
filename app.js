@@ -2,6 +2,8 @@
 
 (() => {
   const STORAGE_KEY = 'rozliczenia_pwa_v1';
+  const SYNC_STORAGE_KEY = 'rozliczenia_pwa_sync_v1';
+  const GIST_FILENAME = 'rozliczenia.json';
   const SCHEMA_VERSION = 1;
 
   const SPLIT_LABELS = {
@@ -223,6 +225,7 @@
 
     return {
       version: SCHEMA_VERSION,
+      updatedAt: new Date().toISOString(),
       settings: {
         p1Name: 'Magda',
         p2Name: 'Gerard',
@@ -296,6 +299,7 @@
     const activeMonth = months[raw.activeMonth] ? raw.activeMonth : keys[0];
     return {
       version: SCHEMA_VERSION,
+      updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
       settings,
       activeMonth,
       months
@@ -316,11 +320,46 @@
     }
   }
 
-  function saveState() {
+  function loadSyncConfig() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SYNC_STORAGE_KEY) || '{}');
+      return {
+        gistId: String(raw.gistId || '').trim(),
+        gistToken: String(raw.gistToken || '').trim(),
+        autoSync: raw.autoSync !== false,
+        lastSyncAt: raw.lastSyncAt || null
+      };
+    } catch {
+      return { gistId: '', gistToken: '', autoSync: true, lastSyncAt: null };
+    }
+  }
+
+  function saveSyncConfig() {
+    try {
+      localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(syncConfig));
+    } catch {}
+  }
+
+  let syncConfig = loadSyncConfig();
+  let syncPushTimer = null;
+  let isSyncing = false;
+
+  function saveState(options = {}) {
+    if (!options.preserveTimestamp) {
+      state.updatedAt = new Date().toISOString();
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       showToast('Błąd zapisu pamięci przeglądarki');
+    }
+    if (!options.skipAutoPush && syncConfig.autoSync && syncConfig.gistId && syncConfig.gistToken) {
+      clearTimeout(syncPushTimer);
+      syncPushTimer = setTimeout(() => {
+        if (navigator.onLine) {
+          syncWithGist({ mode: 'push', silent: true });
+        }
+      }, 900);
     }
   }
 
@@ -377,6 +416,13 @@
     metaThemeColor: document.getElementById('metaThemeColor'),
     tabDock: document.getElementById('tabDock'),
     tabSliderPill: document.getElementById('tabSliderPill'),
+    syncNowBtn: document.getElementById('syncNowBtn'),
+    syncStatusText: document.getElementById('syncStatusText'),
+    syncGistId: document.getElementById('syncGistId'),
+    syncGistToken: document.getElementById('syncGistToken'),
+    syncAutoCheckbox: document.getElementById('syncAutoCheckbox'),
+    syncPullBtn: document.getElementById('syncPullBtn'),
+    syncPushBtn: document.getElementById('syncPushBtn'),
     saveDefaultsBtn: document.getElementById('saveDefaultsBtn'),
     exportJsonBtn: document.getElementById('exportJsonBtn'),
     importJsonInput: document.getElementById('importJsonInput'),
@@ -661,12 +707,36 @@
     }
   }
 
+  function renderSyncStatus() {
+    const configured = Boolean(syncConfig.gistId && syncConfig.gistToken);
+    if (els.syncNowBtn) {
+      els.syncNowBtn.classList.toggle('syncing', isSyncing);
+      els.syncNowBtn.classList.toggle('synced', configured && !isSyncing);
+    }
+    if (els.syncStatusText) {
+      if (!configured) {
+        els.syncStatusText.textContent = 'Nie skonfigurowano — dane zapisywane tylko lokalnie.';
+      } else if (isSyncing) {
+        els.syncStatusText.textContent = 'Synchronizowanie z GitHub Gist…';
+      } else if (syncConfig.lastSyncAt) {
+        const dt = new Date(syncConfig.lastSyncAt).toLocaleString('pl-PL');
+        els.syncStatusText.textContent = `Połączono · ostatnia synchronizacja: ${dt}`;
+      } else {
+        els.syncStatusText.textContent = 'Gotowe do synchronizacji z GitHub Gist.';
+      }
+    }
+  }
+
   function renderSettings() {
     els.setP1Name.value = state.settings.p1Name;
     els.setP1Income.value = String(state.settings.defaultP1Income);
     els.setP2Name.value = state.settings.p2Name;
     els.setP2Income.value = String(state.settings.defaultP2Income);
+    if (els.syncGistId) els.syncGistId.value = syncConfig.gistId;
+    if (els.syncGistToken) els.syncGistToken.value = syncConfig.gistToken;
+    if (els.syncAutoCheckbox) els.syncAutoCheckbox.checked = syncConfig.autoSync;
     applyTheme(state.settings.theme);
+    renderSyncStatus();
   }
 
   function renderAll() {
@@ -1101,6 +1171,140 @@
     showToast('Przywrócono dane startowe');
   });
 
+  // =========================================================================
+  // 6. SYNCHRONIZACJA GITHUB GIST
+  // =========================================================================
+
+  async function fetchRemoteGist() {
+    const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncConfig.gistId)}`, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: {
+        Authorization: `Bearer ${syncConfig.gistToken}`,
+        Accept: 'application/vnd.github+json'
+      }
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    const fileObj =
+      data.files?.[GIST_FILENAME] ||
+      Object.values(data.files || {}).find((f) => f?.filename?.endsWith('.json'));
+    const rawText = (fileObj?.content || '').trim();
+    if (!rawText || rawText === '{}') {
+      return { empty: true };
+    }
+    const parsed = JSON.parse(rawText);
+    if (!parsed || typeof parsed !== 'object' || !parsed.months) {
+      return { empty: true };
+    }
+    return { empty: false, state: normalizeState(parsed) };
+  }
+
+  async function pushRemoteGist() {
+    const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncConfig.gistId)}`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${syncConfig.gistToken}`,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        files: {
+          [GIST_FILENAME]: {
+            content: JSON.stringify(state, null, 2)
+          }
+        }
+      })
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    syncConfig.lastSyncAt = new Date().toISOString();
+    saveSyncConfig();
+  }
+
+  async function syncWithGist({ mode = 'auto', silent = false } = {}) {
+    if (!syncConfig.gistId || !syncConfig.gistToken) {
+      if (!silent) {
+        switchTab('settings');
+        showToast('Wpisz Gist ID i Token w Ustawieniach');
+      }
+      return;
+    }
+    if (!navigator.onLine) {
+      if (!silent) showToast('Brak internetu — tryb offline');
+      return;
+    }
+    if (isSyncing) return;
+
+    isSyncing = true;
+    renderSyncStatus();
+
+    try {
+      if (mode === 'push') {
+        await pushRemoteGist();
+        if (!silent) showToast('Wysłano do GitHub Gist ✓');
+      } else {
+        const remote = await fetchRemoteGist();
+        if (remote.empty) {
+          if (mode === 'auto') {
+            await pushRemoteGist();
+            if (!silent) showToast('Wysłano pierwsze dane do Gista ✓');
+          } else if (!silent) {
+            showToast('Gist jest pusty — najpierw wyślij dane');
+          }
+        } else {
+          const remoteTime = Date.parse(remote.state.updatedAt || 0) || 0;
+          const localTime = Date.parse(state.updatedAt || 0) || 0;
+
+          if (mode === 'pull' || remoteTime > localTime) {
+            state = remote.state;
+            saveState({ skipAutoPush: true, preserveTimestamp: true });
+            syncConfig.lastSyncAt = new Date().toISOString();
+            saveSyncConfig();
+            renderAll();
+            if (!silent) showToast('Pobrano nowsze dane z Gista ✓');
+          } else if (localTime > remoteTime) {
+            await pushRemoteGist();
+            if (!silent) showToast('Wysłano lokalne zmiany do Gista ✓');
+          } else {
+            syncConfig.lastSyncAt = new Date().toISOString();
+            saveSyncConfig();
+            if (!silent) showToast('Dane są aktualne ✓');
+          }
+        }
+      }
+    } catch (err) {
+      if (!silent) showToast(`Błąd synchronizacji (${err.message})`);
+    } finally {
+      isSyncing = false;
+      renderSyncStatus();
+    }
+  }
+
+  function updateSyncInputsFromUI() {
+    syncConfig.gistId = (els.syncGistId?.value || '').trim();
+    syncConfig.gistToken = (els.syncGistToken?.value || '').trim();
+    syncConfig.autoSync = Boolean(els.syncAutoCheckbox?.checked);
+    saveSyncConfig();
+    renderSyncStatus();
+  }
+
+  if (els.syncGistId) els.syncGistId.addEventListener('change', updateSyncInputsFromUI);
+  if (els.syncGistToken) els.syncGistToken.addEventListener('change', updateSyncInputsFromUI);
+  if (els.syncAutoCheckbox) els.syncAutoCheckbox.addEventListener('change', updateSyncInputsFromUI);
+  if (els.syncNowBtn) els.syncNowBtn.addEventListener('click', () => syncWithGist({ mode: 'auto' }));
+  if (els.syncPullBtn) els.syncPullBtn.addEventListener('click', () => {
+    updateSyncInputsFromUI();
+    syncWithGist({ mode: 'pull' });
+  });
+  if (els.syncPushBtn) els.syncPushBtn.addEventListener('click', () => {
+    updateSyncInputsFromUI();
+    syncWithGist({ mode: 'push' });
+  });
+
   // Rejestracja Service Workera (PWA offline)
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
@@ -1109,4 +1313,7 @@
   }
 
   renderAll();
+  if (syncConfig.autoSync && syncConfig.gistId && syncConfig.gistToken && navigator.onLine) {
+    syncWithGist({ mode: 'auto', silent: true });
+  }
 })();

@@ -24,9 +24,12 @@
             <p class="brand-subtitle" id="headerSubtitle">W trakcie</p>
           </div>
         </div>
-        <button type="button" class="pill-btn" id="toggleSettledBtn" aria-label="Zmień status miesiąca">
-          Oznacz jako rozliczony
-        </button>
+        <div class="header-actions">
+          <button type="button" class="pill-btn sync-btn" id="syncNowBtn" aria-label="Synchronizuj z GitHub Gist" title="Synchronizuj">↻</button>
+          <button type="button" class="pill-btn" id="toggleSettledBtn" aria-label="Zmień status miesiąca">
+            Oznacz jako rozliczony
+          </button>
+        </div>
       </div>
 
       <div class="month-bar">
@@ -158,6 +161,27 @@
             </label>
           </div>
           <button type="button" class="btn-primary" id="saveDefaultsBtn">Zapisz domyślne osoby</button>
+        </div>
+
+        <div class="card form-card">
+          <h2>Synchronizacja (GitHub Gist)</h2>
+          <p class="hint" id="syncStatusText">Nie skonfigurowano — dane zapisywane tylko lokalnie.</p>
+          <label class="field">
+            <span>Gist ID</span>
+            <input type="text" id="syncGistId" autocomplete="off" spellcheck="false" placeholder="np. 157a7c1aa87e303150f9cc1e086894fb">
+          </label>
+          <label class="field">
+            <span>Token GitHub (scope: gist)</span>
+            <input type="password" id="syncGistToken" autocomplete="off" spellcheck="false" placeholder="ghp_...">
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="syncAutoCheckbox" checked>
+            <span>Auto-synchronizacja przy starcie i po zmianach</span>
+          </label>
+          <div class="form-row-2">
+            <button type="button" class="btn-secondary" id="syncPullBtn">Pobierz z Gista</button>
+            <button type="button" class="btn-primary" id="syncPushBtn">Wyślij do Gista</button>
+          </div>
         </div>
 
         <div class="card form-card">
