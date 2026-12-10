@@ -21,7 +21,13 @@
           <img src="./icons/icon-192.png" alt="Logo" class="brand-icon">
           <div>
             <h1 class="brand-title">Rozliczenia</h1>
-            <p class="brand-subtitle" id="headerSubtitle">W trakcie</p>
+            <p class="brand-subtitle-row">
+              <span class="net-badge online" id="netIndicator">
+                <span class="net-dot" aria-hidden="true"></span>
+                <span id="netIndicatorText">Online</span>
+              </span>
+              <span class="brand-subtitle" id="headerSubtitle">W trakcie</span>
+            </p>
           </div>
         </div>
         <div class="header-actions">
@@ -42,6 +48,15 @@
     </header>
 
     <main class="app-main">
+      <!-- BANER INSTALACJI NA IPHONE (ukryty w trybie standalone) -->
+      <div class="install-banner" id="iosInstallBanner" hidden>
+        <div class="install-banner-text">
+          <strong>Zainstaluj na iPhone (Offline)</strong>
+          <span>Kliknij w Safari ikonę <strong>Udostępnij</strong> (kwadrat ze strzałką), a potem <strong>Dodaj do ekranu początkowego</strong>.</span>
+        </div>
+        <button type="button" class="icon-btn" id="dismissInstallBannerBtn" aria-label="Ukryj podpowiedź">✕</button>
+      </div>
+
       <!-- TAB 1: ROZLICZENIE -->
       <section class="tab-panel active" id="tab-settlement" aria-label="Bieżące rozliczenie">
         <div class="hero-card" id="heroCard">
@@ -181,6 +196,29 @@
           <div class="form-row-2">
             <button type="button" class="btn-secondary" id="syncPullBtn">Pobierz z Gista</button>
             <button type="button" class="btn-primary" id="syncPushBtn">Wyślij do Gista</button>
+          </div>
+        </div>
+
+        <div class="card form-card">
+          <h2>Aplikacja, Offline i Aktualizacje</h2>
+          <div class="status-list">
+            <div class="status-row">
+              <span>Tryb uruchomienia</span>
+              <strong id="pwaInstallStatus">Przeglądarka</strong>
+            </div>
+            <div class="status-row">
+              <span>Pamięć offline</span>
+              <strong id="pwaOfflineStatus">Sprawdzanie…</strong>
+            </div>
+            <div class="status-row">
+              <span>Wersja aplikacji</span>
+              <strong id="pwaVersionText">v1.3.0</strong>
+            </div>
+          </div>
+          <p class="hint" id="pwaUpdateHint">Kliknij poniżej, aby sprawdzić czy na GitHub Pages jest nowsza wersja.</p>
+          <div class="btn-stack">
+            <button type="button" class="btn-secondary" id="checkUpdateBtn">Sprawdź aktualizacje</button>
+            <button type="button" class="btn-primary" id="applyUpdateBtn" hidden>Zainstaluj nową wersję teraz</button>
           </div>
         </div>
 

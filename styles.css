@@ -156,6 +156,42 @@ button, input, select {
   letter-spacing: -0.01em;
 }
 
+.brand-subtitle-row {
+  margin: 2px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.net-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.net-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-bright);
+}
+
+.net-badge.offline {
+  background: rgba(245, 158, 11, 0.16);
+  color: #f59e0b;
+}
+
+.net-badge.offline .net-dot {
+  background: #f59e0b;
+}
+
 .brand-subtitle {
   margin: 0;
   font-size: 12px;
@@ -255,6 +291,57 @@ button, input, select {
 .app-main {
   padding: 14px 16px 24px;
   flex: 1;
+}
+
+.install-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px 12px 12px 14px;
+  border-radius: 15px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.install-banner[hidden] {
+  display: none;
+}
+
+.install-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+}
+
+.install-banner-text strong {
+  color: var(--accent);
+}
+
+.status-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.status-row span {
+  color: var(--text-muted);
 }
 
 .tab-panel {

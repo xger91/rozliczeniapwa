@@ -5,6 +5,8 @@
   const SYNC_STORAGE_KEY = 'rozliczenia_pwa_sync_v1';
   const GIST_FILENAME = 'rozliczenia.json';
   const SCHEMA_VERSION = 1;
+  const APP_VERSION = '1.3.0';
+  const INSTALL_DISMISSED_KEY = 'rozliczenia_install_dismissed';
 
   const SPLIT_LABELS = {
     proportional: 'wg wypłat',
@@ -423,6 +425,16 @@
     syncAutoCheckbox: document.getElementById('syncAutoCheckbox'),
     syncPullBtn: document.getElementById('syncPullBtn'),
     syncPushBtn: document.getElementById('syncPushBtn'),
+    netIndicator: document.getElementById('netIndicator'),
+    netIndicatorText: document.getElementById('netIndicatorText'),
+    iosInstallBanner: document.getElementById('iosInstallBanner'),
+    dismissInstallBannerBtn: document.getElementById('dismissInstallBannerBtn'),
+    pwaInstallStatus: document.getElementById('pwaInstallStatus'),
+    pwaOfflineStatus: document.getElementById('pwaOfflineStatus'),
+    pwaVersionText: document.getElementById('pwaVersionText'),
+    pwaUpdateHint: document.getElementById('pwaUpdateHint'),
+    checkUpdateBtn: document.getElementById('checkUpdateBtn'),
+    applyUpdateBtn: document.getElementById('applyUpdateBtn'),
     saveDefaultsBtn: document.getElementById('saveDefaultsBtn'),
     exportJsonBtn: document.getElementById('exportJsonBtn'),
     importJsonInput: document.getElementById('importJsonInput'),
@@ -1449,13 +1461,153 @@
     syncWithGist({ mode: 'push' });
   });
 
-  // Rejestracja Service Workera (PWA offline)
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+  // =========================================================================
+  // 7. TRYB OFFLINE, INSTALACJA IPHONE I SPRAWDZANIE AKTUALIZACJI
+  // =========================================================================
+
+  let swRegistration = null;
+
+  function updateNetworkIndicator() {
+    const online = navigator.onLine;
+    if (els.netIndicator) {
+      els.netIndicator.classList.toggle('online', online);
+      els.netIndicator.classList.toggle('offline', !online);
+    }
+    if (els.netIndicatorText) {
+      els.netIndicatorText.textContent = online ? 'Online' : 'Offline';
+    }
+  }
+
+  function updatePwaStatusUI() {
+    const isStandalone =
+      window.navigator.standalone === true ||
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    const dismissed = localStorage.getItem(INSTALL_DISMISSED_KEY) === '1';
+
+    if (els.iosInstallBanner) {
+      els.iosInstallBanner.hidden = isStandalone || dismissed;
+    }
+    if (els.pwaInstallStatus) {
+      els.pwaInstallStatus.textContent = isStandalone ? 'Zainstalowana (PWA) ✓' : 'Przeglądarka Safari';
+    }
+    if (els.pwaVersionText) {
+      els.pwaVersionText.textContent = `v${APP_VERSION}`;
+    }
+    if (els.pwaOfflineStatus) {
+      if (!('serviceWorker' in navigator)) {
+        els.pwaOfflineStatus.textContent = 'Brak wsparcia';
+      } else if (navigator.serviceWorker.controller || swRegistration?.active) {
+        els.pwaOfflineStatus.textContent = 'Gotowa offline ✓';
+      } else {
+        els.pwaOfflineStatus.textContent = 'Buforowanie…';
+      }
+    }
+  }
+
+  function showUpdateAvailableUI() {
+    if (els.applyUpdateBtn) els.applyUpdateBtn.hidden = false;
+    if (els.pwaUpdateHint) {
+      els.pwaUpdateHint.textContent = 'Dostępna jest nowa wersja aplikacji — kliknij poniżej, aby zaktualizować.';
+    }
+  }
+
+  if (els.dismissInstallBannerBtn) {
+    els.dismissInstallBannerBtn.addEventListener('click', () => {
+      localStorage.setItem(INSTALL_DISMISSED_KEY, '1');
+      if (els.iosInstallBanner) els.iosInstallBanner.hidden = true;
     });
   }
 
+  window.addEventListener('online', () => {
+    updateNetworkIndicator();
+    if (syncConfig.autoSync && syncConfig.gistId && syncConfig.gistToken) {
+      syncWithGist({ mode: 'auto', silent: true });
+    }
+  });
+  window.addEventListener('offline', updateNetworkIndicator);
+
+  if (els.checkUpdateBtn) {
+    els.checkUpdateBtn.addEventListener('click', async () => {
+      if (!navigator.onLine) {
+        showToast('Brak internetu — nie można sprawdzić aktualizacji');
+        return;
+      }
+      if (!swRegistration) {
+        showToast('Tryb offline nie jest jeszcze aktywny (otwórz przez HTTPS)');
+        return;
+      }
+      els.checkUpdateBtn.disabled = true;
+      els.checkUpdateBtn.textContent = 'Sprawdzanie…';
+      try {
+        await swRegistration.update();
+        if (swRegistration.waiting) {
+          showUpdateAvailableUI();
+          showToast('Dostępna nowa wersja!');
+        } else if (swRegistration.installing) {
+          swRegistration.installing.addEventListener('statechange', (e) => {
+            if (e.target.state === 'installed' && navigator.serviceWorker.controller) {
+              showUpdateAvailableUI();
+              showToast('Dostępna nowa wersja!');
+            }
+          });
+        } else {
+          if (els.pwaUpdateHint) {
+            els.pwaUpdateHint.textContent = `Masz najnowszą wersję (v${APP_VERSION}) ✓`;
+          }
+          showToast(`Masz najnowszą wersję (v${APP_VERSION}) ✓`);
+        }
+      } catch {
+        showToast('Nie udało się sprawdzić aktualizacji');
+      } finally {
+        els.checkUpdateBtn.disabled = false;
+        els.checkUpdateBtn.textContent = 'Sprawdź aktualizacje';
+      }
+    });
+  }
+
+  if (els.applyUpdateBtn) {
+    els.applyUpdateBtn.addEventListener('click', () => {
+      if (swRegistration?.waiting) {
+        swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
+      } else {
+        window.location.reload();
+      }
+    });
+  }
+
+  // Rejestracja Service Workera (PWA offline)
+  if ('serviceWorker' in navigator) {
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
+
+    window.addEventListener('load', () => {
+      navigator.serviceWorker
+        .register('./sw.js')
+        .then((reg) => {
+          swRegistration = reg;
+          if (reg.waiting) showUpdateAvailableUI();
+          reg.addEventListener('updatefound', () => {
+            const newWorker = reg.installing;
+            if (!newWorker) return;
+            newWorker.addEventListener('statechange', () => {
+              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                showUpdateAvailableUI();
+              }
+              updatePwaStatusUI();
+            });
+          });
+          updatePwaStatusUI();
+        })
+        .catch(() => updatePwaStatusUI());
+    });
+  }
+
+  updateNetworkIndicator();
+  updatePwaStatusUI();
   renderAll();
   if (syncConfig.autoSync && syncConfig.gistId && syncConfig.gistToken && navigator.onLine) {
     syncWithGist({ mode: 'auto', silent: true });
