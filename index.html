@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" id="metaThemeColor" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Rozliczenia">
+  <title>Rozliczenia Domowe</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <img src="./icons/icon-192.png" alt="Logo" class="brand-icon">
+          <div>
+            <h1 class="brand-title">Rozliczenia</h1>
+            <p class="brand-subtitle" id="headerSubtitle">W trakcie</p>
+          </div>
+        </div>
+        <button type="button" class="pill-btn" id="toggleSettledBtn" aria-label="Zmień status miesiąca">
+          Oznacz jako rozliczony
+        </button>
+      </div>
+
+      <div class="month-bar">
+        <button type="button" class="icon-btn" id="prevMonthBtn" aria-label="Poprzedni miesiąc">‹</button>
+        <button type="button" class="month-current" id="monthLabelBtn" aria-label="Wybierz miesiąc">
+          <span id="currentMonthLabel">—</span>
+        </button>
+        <button type="button" class="icon-btn" id="nextMonthBtn" aria-label="Następny miesiąc">›</button>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- TAB 1: ROZLICZENIE -->
+      <section class="tab-panel active" id="tab-settlement" aria-label="Bieżące rozliczenie">
+        <div class="hero-card" id="heroCard">
+          <div class="hero-label" id="heroLabel">Przelew wyrównawczy</div>
+          <div class="hero-amount" id="heroAmount">0,00 zł</div>
+          <div class="hero-desc" id="heroDesc">—</div>
+          <div class="hero-actions">
+            <button type="button" class="btn-light" id="copyAmountBtn">Kopiuj kwotę</button>
+            <button type="button" class="btn-light-ghost" id="editIncomesBtn">Wypłaty</button>
+          </div>
+        </div>
+
+        <div class="card split-card">
+          <div class="split-header">
+            <span class="split-person" id="splitP1Label">Magda: —</span>
+            <span class="split-person" id="splitP2Label">Gerard: —</span>
+          </div>
+          <div class="split-bar">
+            <div class="split-bar-fill" id="splitBarFill"></div>
+          </div>
+          <div class="summary-grid">
+            <div class="summary-stat">
+              <span class="stat-label">Rachunki stałe</span>
+              <strong class="stat-value" id="statBillsTotal">0,00 zł</strong>
+            </div>
+            <div class="summary-stat">
+              <span class="stat-label">Zakupy bieżące</span>
+              <strong class="stat-value" id="statPurchasesTotal">0,00 zł</strong>
+            </div>
+            <div class="summary-stat">
+              <span class="stat-label" id="statP1ShareLabel">Udział M</span>
+              <strong class="stat-value" id="statP1Share">0,00 zł</strong>
+            </div>
+            <div class="summary-stat">
+              <span class="stat-label" id="statP2ShareLabel">Udział G</span>
+              <strong class="stat-value" id="statP2Share">0,00 zł</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-header">
+            <div>
+              <h2>Rachunki stałe</h2>
+              <p class="section-meta" id="billsMeta">0 pozycji</p>
+            </div>
+            <button type="button" class="btn-primary-sm" id="addBillBtn">+ Dodaj</button>
+          </div>
+          <div class="payer-toggle-row">
+            <span class="payer-toggle-label">Opłaca stałe:</span>
+            <div class="segmented segmented-2" id="billsPayerToggle">
+              <button type="button" data-payer="p2" class="seg-btn active" id="billsPayerP2Btn">Gerard</button>
+              <button type="button" data-payer="p1" class="seg-btn" id="billsPayerP1Btn">Magda</button>
+            </div>
+          </div>
+          <div class="item-list" id="billsList"></div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-header">
+            <div>
+              <h2>Zakupy i wydatki</h2>
+              <p class="section-meta" id="purchasesMeta">0 pozycji</p>
+            </div>
+            <button type="button" class="btn-primary-sm" id="addPurchaseBtn">+ Dodaj</button>
+          </div>
+          <div class="item-list" id="purchasesList"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: HISTORIA -->
+      <section class="tab-panel" id="tab-history" aria-label="Historia miesięcy">
+        <div class="section-header">
+          <div>
+            <h2>Historia miesięcy</h2>
+            <p class="section-meta">Wszystkie zapisane rozliczenia</p>
+          </div>
+          <button type="button" class="btn-primary-sm" id="newMonthBtn">+ Nowy miesiąc</button>
+        </div>
+        <div class="item-list" id="historyList"></div>
+      </section>
+
+      <!-- TAB 3: USTAWIENIA -->
+      <section class="tab-panel" id="tab-settings" aria-label="Ustawienia i kopia zapasowa">
+        <div class="card form-card">
+          <h2>Wygląd (Motyw)</h2>
+          <p class="hint">Wybierz styl interfejsu — AMOLED oszczędza baterię na iPhone.</p>
+          <div class="segmented segmented-4" id="themeSegmented">
+            <button type="button" data-theme="auto" class="seg-btn">Auto</button>
+            <button type="button" data-theme="light" class="seg-btn">Biały</button>
+            <button type="button" data-theme="dark" class="seg-btn">Czarny</button>
+            <button type="button" data-theme="amoled" class="seg-btn active">AMOLED</button>
+          </div>
+        </div>
+
+        <div class="card form-card">
+          <h2>Osoby i domyślne wypłaty</h2>
+          <p class="hint">Zmiany domyślnych wypłat nie nadpisują starszych miesięcy — używane są przy tworzeniu nowych.</p>
+          <div class="form-row-2">
+            <label class="field">
+              <span>Osoba 1</span>
+              <input type="text" id="setP1Name" maxlength="24" placeholder="Magda">
+            </label>
+            <label class="field">
+              <span>Wypłata (zł)</span>
+              <input type="text" inputmode="decimal" id="setP1Income" placeholder="4500">
+            </label>
+          </div>
+          <div class="form-row-2">
+            <label class="field">
+              <span>Osoba 2</span>
+              <input type="text" id="setP2Name" maxlength="24" placeholder="Gerard">
+            </label>
+            <label class="field">
+              <span>Wypłata (zł)</span>
+              <input type="text" inputmode="decimal" id="setP2Income" placeholder="9300">
+            </label>
+          </div>
+          <button type="button" class="btn-primary" id="saveDefaultsBtn">Zapisz domyślne osoby</button>
+        </div>
+
+        <div class="card form-card">
+          <h2>Kopia zapasowa (iPhone / Safari)</h2>
+          <p class="hint">Zapisz plik JSON do aplikacji Pliki na iPhone, aby mieć kopię historii.</p>
+          <div class="btn-stack">
+            <button type="button" class="btn-secondary" id="exportJsonBtn">Eksportuj kopię (JSON)</button>
+            <label class="btn-secondary file-btn">
+              Importuj kopię (JSON)
+              <input type="file" id="importJsonInput" accept=".json,application/json" hidden>
+            </label>
+            <button type="button" class="btn-danger-ghost" id="resetDemoBtn">Przywróć dane startowe z Excela</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="tab-bar" id="tabBar" aria-label="Nawigacja główna">
+      <div class="tab-dock" id="tabDock">
+        <div class="tab-slider-pill" id="tabSliderPill" aria-hidden="true"></div>
+        <button type="button" class="tab-item active" data-tab="settlement" data-index="0">
+          <span class="tab-icon-glass">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 10.5L12 3l9 7.5"/>
+              <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/>
+              <path d="M12 10.5v6M14 12.2c0-.9-.9-1.5-2-1.5s-2 .6-2 1.5.9 1.3 2 1.5 2 .6 2 1.5-.9 1.5-2 1.5-2-.6-2-1.5"/>
+            </svg>
+          </span>
+          <span class="tab-text">Rozliczenie</span>
+        </button>
+        <button type="button" class="tab-item" data-tab="history" data-index="1">
+          <span class="tab-icon-glass">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3.5" y="5" width="17" height="15.5" rx="3"/>
+              <path d="M3.5 9.5h17M8 3v3M16 3v3"/>
+              <path d="M8 13.5h2.5M13.5 13.5H16M8 17h2.5"/>
+            </svg>
+          </span>
+          <span class="tab-text">Historia</span>
+        </button>
+        <button type="button" class="tab-item" data-tab="settings" data-index="2">
+          <span class="tab-icon-glass">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" y1="7" x2="20" y2="7"/>
+              <circle cx="9" cy="7" r="2.2" fill="var(--surface)"/>
+              <line x1="4" y1="12" x2="20" y2="12"/>
+              <circle cx="15" cy="12" r="2.2" fill="var(--surface)"/>
+              <line x1="4" y1="17" x2="20" y2="17"/>
+              <circle cx="10" cy="17" r="2.2" fill="var(--surface)"/>
+            </svg>
+          </span>
+          <span class="tab-text">Ustawienia</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- MODAL: DODAJ / EDYTUJ POZYCJĘ -->
+  <div class="modal-backdrop" id="itemModal" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="itemModalTitle">
+      <div class="modal-header">
+        <h3 id="itemModalTitle">Dodaj pozycję</h3>
+        <button type="button" class="icon-btn" id="closeItemModalBtn" aria-label="Zamknij">✕</button>
+      </div>
+      <form id="itemForm" class="modal-body">
+        <label class="field">
+          <span>Nazwa</span>
+          <input type="text" id="itemNameInput" required maxlength="60" placeholder="np. Prąd, Zakupy Lidl">
+        </label>
+
+        <div id="singleAmountGroup">
+          <label class="field">
+            <span>Kwota (zł)</span>
+            <input type="text" inputmode="decimal" id="itemAmountInput" placeholder="0.00">
+          </label>
+        </div>
+
+        <div id="bothAmountsGroup" hidden>
+          <div class="form-row-2">
+            <label class="field">
+              <span id="bothP1Label">Zapłaciła Magda (zł)</span>
+              <input type="text" inputmode="decimal" id="itemP1PaidInput" placeholder="0.00">
+            </label>
+            <label class="field">
+              <span id="bothP2Label">Zapłacił Gerard (zł)</span>
+              <input type="text" inputmode="decimal" id="itemP2PaidInput" placeholder="0.00">
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <span>Kto zapłacił?</span>
+          <div class="segmented" id="paidBySegmented">
+            <button type="button" data-paid="p2" class="seg-btn active" id="paidByP2Btn">Gerard</button>
+            <button type="button" data-paid="p1" class="seg-btn" id="paidByP1Btn">Magda</button>
+            <button type="button" data-paid="both" class="seg-btn" id="paidByBothBtn">Oboje</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span>Sposób podziału kosztu</span>
+          <select id="splitModeSelect">
+            <option value="proportional">Proporcjonalnie wg wypłat (domyślnie)</option>
+            <option value="equal">Po połowie (50% / 50%)</option>
+            <option value="p1_only">100% na Osobę 1</option>
+            <option value="p2_only">100% na Osobę 2</option>
+            <option value="custom">Własny podział (%)</option>
+          </select>
+        </div>
+
+        <div class="field" id="customSplitGroup" hidden>
+          <span id="customSplitLabel">Udział Osoby 1: 50%</span>
+          <input type="range" id="customSplitRange" min="0" max="100" step="1" value="50">
+        </div>
+
+        <label class="checkbox-row" id="itemPaidCheckboxGroup">
+          <input type="checkbox" id="itemIsPaidCheckbox">
+          <span>Rachunek opłacony</span>
+        </label>
+
+        <label class="field">
+          <span>Notatka (opcjonalnie)</span>
+          <input type="text" id="itemNoteInput" maxlength="80" placeholder="np. od grudnia">
+        </label>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-danger-ghost" id="deleteItemBtn" hidden>Usuń</button>
+          <button type="submit" class="btn-primary">Zapisz</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: WYPŁATY W BIEŻĄCYM MIESIĄCU -->
+  <div class="modal-backdrop" id="incomesModal" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="incomesModalTitle">
+      <div class="modal-header">
+        <h3 id="incomesModalTitle">Wypłaty w tym miesiącu</h3>
+        <button type="button" class="icon-btn" id="closeIncomesModalBtn" aria-label="Zamknij">✕</button>
+      </div>
+      <form id="incomesForm" class="modal-body">
+        <div class="form-row-2">
+          <label class="field">
+            <span id="incP1Label">Magda (zł)</span>
+            <input type="text" inputmode="decimal" id="incP1Input" required>
+          </label>
+          <label class="field">
+            <span id="incP2Label">Gerard (zł)</span>
+            <input type="text" inputmode="decimal" id="incP2Input" required>
+          </label>
+        </div>
+        <p class="hint" id="incomesPreviewHint">Proporcja: —</p>
+        <button type="submit" class="btn-primary">Zastosuj dla tego miesiąca</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: NOWY MIESIĄC -->
+  <div class="modal-backdrop" id="newMonthModal" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="newMonthModalTitle">
+      <div class="modal-header">
+        <h3 id="newMonthModalTitle">Nowy miesiąc</h3>
+        <button type="button" class="icon-btn" id="closeNewMonthModalBtn" aria-label="Zamknij">✕</button>
+      </div>
+      <form id="newMonthForm" class="modal-body">
+        <label class="field">
+          <span>Wybierz miesiąc</span>
+          <input type="month" id="newMonthInput" required>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="copyBillsCheckbox" checked>
+          <span>Skopiuj rachunki stałe z bieżącego miesiąca (jako nieopłacone)</span>
+        </label>
+        <button type="submit" class="btn-primary">Utwórz miesiąc</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
