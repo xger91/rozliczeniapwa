@@ -450,25 +450,56 @@ button, input, select {
   gap: 8px;
 }
 
-.item-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+.swipe-row {
+  position: relative;
+  overflow: hidden;
   border-radius: 15px;
-  padding: 12px 14px;
   box-shadow: var(--shadow);
-  cursor: pointer;
 }
 
-.item-card.is-paid {
-  opacity: 0.65;
+.swipe-delete-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 84px;
+  border: none;
+  background: var(--danger);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.item-card {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  padding: 12px 10px 12px 14px;
+  touch-action: pan-y;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.item-card.swiping {
+  transition: none;
+}
+
+.item-card.is-paid .item-main,
+.item-card.is-paid .item-amounts {
+  opacity: 0.58;
 }
 
 .item-check {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border-radius: 8px;
   border: 2px solid var(--border);
   background: var(--surface-alt);
@@ -480,6 +511,30 @@ button, input, select {
   color: #022c22;
   font-weight: 800;
   cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.item-more-btn {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 20px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.item-more-btn:active {
+  background: var(--surface-alt);
+  color: var(--text);
 }
 
 .item-check.checked {

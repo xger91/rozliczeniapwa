@@ -486,9 +486,73 @@
     return state.months[state.activeMonth];
   }
 
+  // Stan malowania checkboxów przez pociągnięcie palcem
+  const paintState = {
+    active: false,
+    targetPaid: true,
+    paintedIds: new Set()
+  };
+
+  function applyCheckboxVisual(chkEl, isPaid) {
+    chkEl.classList.toggle('checked', isPaid);
+    chkEl.textContent = isPaid ? '✓' : '';
+    chkEl.setAttribute('aria-label', isPaid ? 'Oznacz jako nieopłacony' : 'Oznacz jako opłacony');
+    const card = chkEl.closest('.item-card');
+    if (card) card.classList.toggle('is-paid', isPaid);
+  }
+
+  document.addEventListener('pointermove', (e) => {
+    if (!paintState.active) return;
+    const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('.item-check[data-bill-id]');
+    if (!hit) return;
+    const billId = hit.dataset.billId;
+    if (paintState.paintedIds.has(billId)) return;
+    const bill = getActiveMonth().bills.find((b) => b.id === billId);
+    if (!bill) return;
+    bill.isPaid = paintState.targetPaid;
+    paintState.paintedIds.add(billId);
+    applyCheckboxVisual(hit, bill.isPaid);
+  });
+
+  function finishPaint() {
+    if (!paintState.active) return;
+    paintState.active = false;
+    paintState.paintedIds.clear();
+    saveState();
+    renderAll();
+  }
+
+  document.addEventListener('pointerup', finishPaint);
+  document.addEventListener('pointercancel', finishPaint);
+
+  function closeAllSwipedRows(exceptCard = null) {
+    document.querySelectorAll('.item-card.swiped-open').forEach((c) => {
+      if (c !== exceptCard) {
+        c.classList.remove('swiped-open');
+        c.style.transform = '';
+      }
+    });
+  }
+
   function renderItemRow(item, kind, p1Ratio) {
     const { p1Name, p2Name } = state.settings;
     const b = getItemBreakdown(item, p1Ratio);
+
+    const row = document.createElement('div');
+    row.className = 'swipe-row';
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'swipe-delete-btn';
+    delBtn.textContent = 'Usuń';
+    delBtn.addEventListener('click', () => {
+      const month = getActiveMonth();
+      month[kind] = month[kind].filter((i) => i.id !== item.id);
+      saveState();
+      renderAll();
+      showToast('Usunięto pozycję');
+    });
+    row.appendChild(delBtn);
 
     const card = document.createElement('div');
     card.className = 'item-card' + (kind === 'bills' && item.isPaid ? ' is-paid' : '');
@@ -497,13 +561,18 @@
       const chk = document.createElement('button');
       chk.type = 'button';
       chk.className = 'item-check' + (item.isPaid ? ' checked' : '');
+      chk.dataset.billId = item.id;
       chk.setAttribute('aria-label', item.isPaid ? 'Oznacz jako nieopłacony' : 'Oznacz jako opłacony');
       chk.textContent = item.isPaid ? '✓' : '';
-      chk.addEventListener('click', (e) => {
+      chk.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
         e.stopPropagation();
+        closeAllSwipedRows();
         item.isPaid = !item.isPaid;
-        saveState();
-        renderAll();
+        paintState.active = true;
+        paintState.targetPaid = item.isPaid;
+        paintState.paintedIds = new Set([item.id]);
+        applyCheckboxVisual(chk, item.isPaid);
       });
       card.appendChild(chk);
     }
@@ -550,11 +619,86 @@
     shareEl.textContent = `${p1Name.slice(0, 1)}: ${formatPLN(b.p1ShouldPay)} · ${p2Name.slice(0, 1)}: ${formatPLN(b.p2ShouldPay)}`;
     amounts.appendChild(shareEl);
 
+    const moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'item-more-btn';
+    moreBtn.setAttribute('aria-label', 'Edytuj pozycję');
+    moreBtn.textContent = '⋯';
+    moreBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeAllSwipedRows();
+      openItemModal(kind, item.id);
+    });
+
     card.appendChild(main);
     card.appendChild(amounts);
+    card.appendChild(moreBtn);
 
-    card.addEventListener('click', () => openItemModal(kind, item.id));
-    return card;
+    // Gest przesunięcia w lewo -> wysunięcie przycisku Usuń
+    let swipeStartX = 0;
+    let swipeStartY = 0;
+    let swipeBaseX = 0;
+    let swipeLocked = false;
+    let swipeActive = false;
+    let currentTx = 0;
+
+    card.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.item-check') || e.target.closest('.item-more-btn')) return;
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      closeAllSwipedRows(card);
+      swipeStartX = e.clientX;
+      swipeStartY = e.clientY;
+      swipeBaseX = card.classList.contains('swiped-open') ? -84 : 0;
+      currentTx = swipeBaseX;
+      swipeLocked = false;
+      swipeActive = true;
+    });
+
+    card.addEventListener('pointermove', (e) => {
+      if (!swipeActive) return;
+      const dx = e.clientX - swipeStartX;
+      const dy = e.clientY - swipeStartY;
+      if (!swipeLocked) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+          swipeActive = false;
+          return;
+        }
+        if (Math.abs(dx) > 8) {
+          swipeLocked = true;
+          card.classList.add('swiping');
+        } else {
+          return;
+        }
+      }
+      currentTx = Math.min(0, Math.max(-84, swipeBaseX + dx));
+      card.style.transform = `translateX(${currentTx}px)`;
+    });
+
+    const endSwipe = () => {
+      if (!swipeActive) return;
+      swipeActive = false;
+      card.classList.remove('swiping');
+      if (!swipeLocked) {
+        if (card.classList.contains('swiped-open')) {
+          card.classList.remove('swiped-open');
+          card.style.transform = '';
+        }
+        return;
+      }
+      if (currentTx < -42) {
+        card.classList.add('swiped-open');
+        card.style.transform = 'translateX(-84px)';
+      } else {
+        card.classList.remove('swiped-open');
+        card.style.transform = '';
+      }
+    };
+
+    card.addEventListener('pointerup', endSwipe);
+    card.addEventListener('pointercancel', endSwipe);
+
+    row.appendChild(card);
+    return row;
   }
 
   function renderSettlement() {
