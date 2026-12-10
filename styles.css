@@ -287,6 +287,12 @@ button:active:not(:disabled) {
   color: var(--accent);
 }
 
+.pill-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
 .month-bar {
   margin-top: 10px;
   display: flex;

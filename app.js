@@ -5,7 +5,7 @@
   const SYNC_STORAGE_KEY = 'rozliczenia_pwa_sync_v1';
   const GIST_FILENAME = 'rozliczenia.json';
   const SCHEMA_VERSION = 1;
-  const APP_VERSION = '1.4.0';
+  const APP_VERSION = '1.4.1';
   const INSTALL_DISMISSED_KEY = 'rozliczenia_install_dismissed';
 
   const SPLIT_LABELS = {
@@ -718,11 +718,19 @@
     const { p1Name, p2Name } = state.settings;
     const summary = calculateMonthSummary(month);
 
+    const unpaidCount = month.bills.filter((b) => !b.isPaid).length;
+    const allBillsPaid = unpaidCount === 0;
+
     els.currentMonthLabel.textContent = formatMonthName(month.id);
-    els.headerSubtitle.textContent = month.settled ? 'Miesiąc rozliczony ✓' : 'Rozliczenie w trakcie';
+    els.headerSubtitle.textContent = month.settled
+      ? 'Miesiąc rozliczony ✓'
+      : unpaidCount > 0
+      ? `Do opłacenia: ${unpaidCount} rach.`
+      : 'Gotowy do rozliczenia';
     els.headerSubtitle.className = 'brand-subtitle' + (month.settled ? ' settled' : '');
     els.toggleSettledBtn.textContent = month.settled ? 'Rozliczony ✓' : 'Oznacz jako rozliczony';
     els.toggleSettledBtn.className = 'pill-btn' + (month.settled ? ' settled' : '');
+    els.toggleSettledBtn.disabled = !month.settled && !allBillsPaid;
 
     els.heroCard.className = 'hero-card' + (month.settled ? ' settled' : '');
 
@@ -1218,6 +1226,11 @@
 
   els.toggleSettledBtn.addEventListener('click', () => {
     const m = getActiveMonth();
+    const hasUnpaid = m.bills.some((b) => !b.isPaid);
+    if (!m.settled && hasUnpaid) {
+      showToast('Najpierw oznacz wszystkie rachunki jako opłacone');
+      return;
+    }
     m.settled = !m.settled;
     saveState();
     renderAll();
